@@ -133,8 +133,30 @@ def remove_file(rel):
         os.remove(p)
 
 
+_INDEX = None
+
+
+def index_blob(rel):
+    """git 里记录的文件版本号（轻量副本里没拉到本地的文件也能查到）。"""
+    global _INDEX
+    if _INDEX is None:
+        _INDEX = {}
+        if in_git():
+            out = subprocess.run(["git", "-C", ROOT, "ls-files", "-s", "-z"], capture_output=True).stdout
+            for e in out.split(b"\0"):
+                if e:
+                    meta, path = e.split(b"\t", 1)
+                    _INDEX[path.decode("utf-8")] = meta.split()[1].decode()
+    return _INDEX.get(rel)
+
+
 def write_file(rel, text):
     p = os.path.join(ROOT, rel)
+    data = text.encode("utf-8")
+    if not os.path.exists(p):
+        blob = index_blob(rel)
+        if blob and blob == hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest():
+            return False  # 跟 git 里的版本一模一样，不用写
     os.makedirs(os.path.dirname(p), exist_ok=True)
     old = None
     if os.path.exists(p):
