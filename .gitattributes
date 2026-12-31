@@ -1,0 +1,6 @@
+# 图片按二进制原样保存
+*.jpg binary
+*.jpeg binary
+*.png binary
+*.gif binary
+*.webp binary
