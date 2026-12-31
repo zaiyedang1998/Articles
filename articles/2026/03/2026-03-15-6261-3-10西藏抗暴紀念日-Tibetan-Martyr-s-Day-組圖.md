@@ -11,17 +11,18 @@ id: 6261
 
 官网原文：https://www.zyd1998.com/archives/6261  
 发布时间：2026-03-15 00:55　分类：民运行动
+
 攝影記者：關永傑
 
-編輯：鍾然 **校对：**程筱筱 **翻译：**周敏
+編輯：鍾然 <strong>校对：</strong>程筱筱 <strong>翻译：</strong>周敏
 
 2026年3月10日，世界多地的藏人社區與支持者同步舉行活動，紀念1959年西藏起義週年。在美國舊金山，當地作為全球紀念行動的分會場之一，藏人團體與人權支持者在舊金山市政廳前舉行集會並發表演講，呼籲國際社會關注西藏的人權與文化處境。隨後，參與者舉著雪山獅子旗和各類標語上街遊行，隊伍行至中華人民共和國駐舊金山總領事館表達抗議，最後返回聯合廣場。
 
-# **March 10 Tibetan Martyr’s Day (Photo Gallery)**
+# <strong>March 10 Tibetan Martyr’s Day (Photo Gallery)</strong>
 
 Photojournalist: Guan Yongjie
 
-**Editor:**Zhong Ran **Proofreader:** Cheng Xiaoxiao **Translator:** Zhou Min
+<strong>Editor:</strong>Zhong Ran <strong>Proofreader:</strong> Cheng Xiaoxiao <strong>Translator:</strong> Zhou Min
 
 On March 10, 2026, Tibetan communities and supporters in many parts of the world simultaneously held activities to commemorate the anniversary of the 1959 Tibet Uprising. In San Francisco, USA, as one of the venues for the global commemorative actions, Tibetan groups and human rights supporters held a rally and delivered speeches in front of San Francisco City Hall, calling on the international community to pay attention to the human rights and cultural situation in Tibet. Subsequently, participants carried Snow Lion flags and various slogans to march on the streets; the procession marched to the Consulate General of the People’s Republic of China in San Francisco to express protest, and finally returned to Union Square.
 

@@ -2,6 +2,7 @@
 
   python scripts/sync_articles.py            同步：新文章、修改过的文章、官网已删除的文章
   python scripts/sync_articles.py --limit 30 只处理最新的 30 篇（测试用）
+  python scripts/sync_articles.py --rerender-all  全部文章重新生成（改了转换规则之后用）
 
 做法：
 - 官网的 RSS（/feed）只有最新 10 篇的摘要，所以全文从官网的 WordPress 接口读取。
@@ -171,6 +172,42 @@ def write_file(rel, text):
 
 # ---------- 转换 ----------
 
+def _is_punct(ch):
+    import unicodedata
+    return unicodedata.category(ch)[0] in "PS"
+
+
+def _converter():
+    """加粗、斜体的内容如果以标点开头或结尾（如“作者：”），GitHub 不认 ** 和 * 写法，
+    这时改用 <strong>、<em> 标签；其他情况照常用 ** 和 *。"""
+    from markdownify import MarkdownConverter
+
+    class Converter(MarkdownConverter):
+        def _wrap(self, text, md, tag):
+            core = text.strip()
+            if not core:
+                return text
+            lead = text[:len(text) - len(text.lstrip())]
+            trail = text[len(text.rstrip()):]
+            if "\n" in core:  # 加粗跨了好几行：每一行分别加粗，否则 GitHub 认不出来
+                parts = re.split(r"(\s*\n\s*)", core)
+                return lead + "".join(p if not p.strip() else self._wrap(p, md, tag) for p in parts) + trail
+            if _is_punct(core[0]) or _is_punct(core[-1]) or md in core:
+                return f"{lead}<{tag}>{core}</{tag}>{trail}"
+            return f"{lead}{md}{core}{md}{trail}"
+
+        def convert_strong(self, el, text, *args, **kw):
+            return self._wrap(text, "**", "strong")
+
+        def convert_em(self, el, text, *args, **kw):
+            return self._wrap(text, "*", "em")
+
+        convert_b = convert_strong
+        convert_i = convert_em
+
+    return Converter(heading_style="ATX", bullets="-", strip=["span", "font"])
+
+
 def post_images(content_html, featured_url):
     from bs4 import BeautifulSoup
     soup = BeautifulSoup(content_html, "html.parser")
@@ -191,7 +228,6 @@ def post_images(content_html, featured_url):
 def render(post, cats, tags, images, featured_url):
     """images: {官网图片地址: 仓库路径}，只含已下载成功的。"""
     from bs4 import BeautifulSoup
-    from markdownify import markdownify
     title = html.unescape(post["title"]["rendered"]).strip() or f"文章 {post['id']}"
     path = article_path(post["id"], post["date"], title)
     soup = BeautifulSoup(post["content"]["rendered"], "html.parser")
@@ -208,6 +244,18 @@ def render(post, cats, tags, images, featured_url):
             tag.replace_with(p)
         else:
             tag.decompose()
+    # 紧挨着的两段加粗（或斜体）合并成一段，比如 <strong>势必会走向</strong><strong>独裁</strong>
+    for group in (("strong", "b"), ("em", "i")):
+        for tag in soup.find_all(list(group)):
+            if getattr(tag, "decomposed", False) or tag.parent is None:
+                continue
+            nxt = tag.next_sibling
+            while nxt is not None and getattr(nxt, "name", None) in group:
+                following = nxt.next_sibling
+                for child in list(nxt.contents):
+                    tag.append(child)
+                nxt.decompose()
+                nxt = following
     for img in soup.find_all("img"):
         src = norm_url(img.get("src") or img.get("data-src"))
         alt = img.get("alt", "")
@@ -217,7 +265,7 @@ def render(post, cats, tags, images, featured_url):
         a["href"] = link_to(images[href], path) if href in images else href
     featured_url = norm_url(featured_url) or None
 
-    body = markdownify(str(soup), heading_style="ATX", bullets="-", strip=["span", "font"])
+    body = _converter().convert(str(soup))
     body = re.sub(r"[ \t]+\n", "\n", body)
     body = re.sub(r"\n{3,}", "\n\n", body).strip()
 
@@ -233,7 +281,7 @@ def render(post, cats, tags, images, featured_url):
     if featured_url and not in_body:  # 封面图不在正文里时才单独放在开头，避免重复
         src = link_to(images[featured_url], path) if featured_url in images else featured_url
         lines += [f"![封面图]({src})", ""]
-    text = "\n".join(lines) + body + "\n"
+    text = "\n".join(lines).rstrip("\n") + "\n\n" + body + "\n"  # 文章开头信息和正文之间空一行
     meta = {"title": title, "date": date, "path": path, "categories": cat_names,
             "modified_gmt": post["modified_gmt"], "images": post_images(post["content"]["rendered"], featured_url)}
     return path, text, meta
@@ -371,8 +419,10 @@ def main():
     remote = {str(p["id"]): p for p in index}
     local = state["posts"]
 
+    rerender_all = "--rerender-all" in sys.argv  # 改了转换规则后，全部文章重新生成一次
     todo = [pid for pid, p in remote.items()
-            if pid not in local or local[pid]["modified_gmt"] != p["modified_gmt"] or local[pid].get("pending")]
+            if rerender_all or pid not in local or local[pid]["modified_gmt"] != p["modified_gmt"]
+            or local[pid].get("pending")]
     deleted = [] if limit else [pid for pid in local if pid not in remote]
     if not limit and len(deleted) > max(20, len(local) // 10):
         sys.exit(f"官网有 {len(deleted)} 篇文章不见了，数量太多，可能是官网出了问题，这次不删除任何文章")
